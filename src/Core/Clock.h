@@ -34,7 +34,7 @@ namespace TOD::Core
 	/** @brief The moment a_minutes after a_from. */
 	[[nodiscard]] inline Moment Advance(Moment a_from, long long a_minutes)
 	{
-		long long total = a_from.minute + std::max(0LL, a_minutes);
+		long long total = a_from.minute + (std::max)(0LL, a_minutes);
 		auto days = total / kMinutesPerDay;
 		a_from.minute = static_cast<int>(total % kMinutesPerDay);
 		a_from.weekday = static_cast<int>((a_from.weekday + days) % 7);

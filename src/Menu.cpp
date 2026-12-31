@@ -586,7 +586,7 @@ namespace TOD::Menu
 				const auto rect = uiMovie->GetVisibleFrameRect();
 				const double sw = rect.right - rect.left;
 				const double sh = rect.bottom - rect.top;
-				_scale = std::min(sw * 0.94 / kWidth, sh * 0.94 / kHeight);
+				_scale = (std::min)(sw * 0.94 / kWidth, sh * 0.94 / kHeight);
 				_x = rect.left + (sw - kWidth * _scale) / 2;
 				_y = rect.top + (sh - kHeight * _scale) / 2;
 				_screen = { rect.left, rect.top, sw, sh };
