@@ -1,0 +1,77 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Menu base files match their source
+        run: python3 tools/make_shell.py && git diff --exit-code data/Interface
+      - name: Core tests
+        run: |
+          g++ -std=c++23 -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc -isystem lib tests/test_core.cpp -o test_core
+          ./test_core
+
+  build:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - uses: actions/cache@v4
+        with:
+          path: C:\Users\runneradmin\AppData\Local\.xmake\packages
+          key: xmake-${{ runner.os }}-${{ hashFiles('xmake.lua', 'lib/commonlibsse-ng/xmake.lua') }}
+
+      - name: Configure
+        run: xmake config -y -m releasedbg --skyrim_se=y --skyrim_ae=y --skyrim_vr=y
+
+      - name: Build
+        run: xmake build -y -v TimeOfDay
+
+      - name: Package for MO2 and Vortex
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item -Recurse data/* package
+          New-Item -ItemType Directory -Force -Path package/SKSE/Plugins | Out-Null
+          $dll = Get-ChildItem -Recurse build -Filter TimeOfDay.dll | Select-Object -First 1
+          if (-not $dll) { throw "TimeOfDay.dll was not built" }
+          Copy-Item $dll.FullName package/SKSE/Plugins
+          Compress-Archive -Path package/* -DestinationPath TimeOfDay.zip
+
+      # Uploaded as a folder, so the download is itself a zip MO2 can install.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TimeOfDay
+          path: package
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TimeOfDay-pdb
+          path: build/**/TimeOfDay.pdb
+
+      - uses: softprops/action-gh-release@v2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          tag_name: latest
+          name: Time of Day (latest development build)
+          body: "Development build from ${{ github.sha }}. Not tested in game. For testing only."
+          prerelease: true
+          files: TimeOfDay.zip
